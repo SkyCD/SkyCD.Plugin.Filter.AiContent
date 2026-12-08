@@ -31,7 +31,7 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
 
 ## Contracts
 
-The shared capability and file query live in `SkyCD.SDK.Capabilities.ContentFiltering`.
+The shared capability lives in `SkyCD.SDK.Capabilities.ContentFiltering`.
 The host uses the SDK contract to aggregate
 every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives

@@ -96,10 +96,13 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
 
     /// <inheritdoc />
     public async Task<bool> ShouldExcludeAsync(
-        ContentFilterQuery query,
+        string fileName,
+        string? fullPath,
+        long size,
+        string mimeType,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(fileName);
         cancellationToken.ThrowIfCancellationRequested();
 
         IAiTextGenerationApi? api;
@@ -142,10 +145,10 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
             ?? targets[0];
 
         var input = AiContentFilterEvaluator.BuildInput(
-            query.FileName,
-            query.Size,
-            query.MimeType,
-            AiContentFilterEvaluator.ReadTextHead(query.FullPath));
+            fileName,
+            size,
+            mimeType,
+            AiContentFilterEvaluator.ReadTextHead(fullPath));
         var request = new AiTextRequest(target.Id, AiContentFilterEvaluator.BuildInstructions(prompt), input);
 
         string response;
