@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.SDK.Capabilities.AiText;
+using Xunit;
+
+namespace SkyCD.Plugin.Filter.AiContent.Tests;
+
+public class AiContentFilterPluginTests
+{
+    private static AiContentFilterPlugin ConfiguredPlugin(FakeAiTextApi api, string prompt = "Exclude screenshots", string targetId = "first")
+    {
+        var plugin = new AiContentFilterPlugin();
+        plugin.InitializeAiTextGeneration(api);
+        plugin.ApplySettings(new Dictionary<string, string?>
+        {
+            ["Prompt"] = prompt,
+            ["TargetId"] = targetId
+        });
+        return plugin;
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_EmptyPrompt_IncludesWithoutCallingBackend()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromResult("EXCLUDE"));
+        var plugin = ConfiguredPlugin(api, prompt: "  ");
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+        Assert.False(api.Called);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_NoBackend_Includes()
+    {
+        var plugin = new AiContentFilterPlugin();
+        plugin.ApplySettings(new Dictionary<string, string?> { ["Prompt"] = "Exclude screenshots" });
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_ExcludeVerdict_Excludes()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromResult("EXCLUDE"));
+        var plugin = ConfiguredPlugin(api);
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_IncludeVerdict_Includes()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromResult("include this one"));
+        var plugin = ConfiguredPlugin(api);
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_UnrecognizedVerdict_FailsOpen()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromResult("maybe later"));
+        var plugin = ConfiguredPlugin(api);
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_BackendError_FailsOpen()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromException<string>(new InvalidOperationException("down")));
+        var plugin = ConfiguredPlugin(api);
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_UnknownTarget_FallsBackToFirst()
+    {
+        var api = new FakeAiTextApi(request => Task.FromResult("INCLUDE " + request.TargetId));
+        var plugin = ConfiguredPlugin(api, targetId: "missing");
+
+        var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
+
+        Assert.False(result);
+        Assert.Equal("first", api.LastTargetId);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_CancelledToken_Propagates()
+    {
+        var api = new FakeAiTextApi(_ => Task.FromResult("EXCLUDE"));
+        var plugin = ConfiguredPlugin(api);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png", new CancellationToken(canceled: true)));
+        Assert.False(api.Called);
+    }
+
+    [Fact]
+    public async Task ShouldExcludeAsync_NoTargets_IncludesWithoutCallingBackend()
+    {
+        var api = new FakeAiTextApi([], _ => Task.FromResult("EXCLUDE"));
+        var plugin = ConfiguredPlugin(api);
+
+        Assert.False(await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
+        Assert.False(api.Called);
+    }
+
+    [Fact]
+    public async Task ConfigurationRoundTrip_PersistsPromptAndTarget()
+    {
+        var plugin = new AiContentFilterPlugin();
+        plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
+
+        using var page = await plugin.CreatePageAsync(
+            new SkyCD.SDK.Capabilities.Configuration.PluginConfigurationRequest
+            {
+                ConfigurationId = "aicontent-filter",
+                CurrentSettings = new Dictionary<string, string?>
+                {
+                    ["Prompt"] = "Exclude screenshots",
+                    ["TargetId"] = "first"
+                }
+            });
+        var accepted = await page.AcceptAsync(CancellationToken.None);
+
+        Assert.True(accepted.Success);
+        Assert.Equal("Exclude screenshots", accepted.Settings["Prompt"]);
+        Assert.Equal("first", accepted.Settings["TargetId"]);
+        Assert.True(await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
+    }
+
+    private sealed class FakeAiTextApi : IAiTextGenerationApi
+    {
+        private readonly IReadOnlyList<AiTextTarget> targets;
+        private readonly Func<AiTextRequest, Task<string>> generate;
+
+        public FakeAiTextApi(Func<AiTextRequest, Task<string>> generate)
+            : this([new AiTextTarget("first", "First target", "local-inference")], generate)
+        {
+        }
+
+        public FakeAiTextApi(IReadOnlyList<AiTextTarget> targets, Func<AiTextRequest, Task<string>> generate)
+        {
+            this.targets = targets;
+            this.generate = generate;
+        }
+
+        public bool Called { get; private set; }
+
+        public string? LastTargetId { get; private set; }
+
+        public IReadOnlyList<AiTextTarget> GetTargets() => targets;
+
+        public Task<string> GenerateTextAsync(AiTextRequest request, CancellationToken cancellationToken = default)
+        {
+            Called = true;
+            LastTargetId = request.TargetId;
+            return generate(request);
+        }
+    }
+}
