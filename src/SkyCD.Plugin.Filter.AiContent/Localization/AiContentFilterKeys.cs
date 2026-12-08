@@ -27,14 +27,4 @@ public static class AiContentFilterKeys
     public const string NoBackendHint = "window.options.no_backend_hint";
 
     public const string EmptyPromptHint = "message.filter.hint";
-
-    public const string ExcludedReason = "message.filter.reason";
-
-    public const string BackendUnavailable = "message.general.backend_unavailable";
-
-    public const string EmptyPrompt = "message.filter.label";
-
-    public const string UnrecognizedVerdict = "message.filter.verdict";
-
-    public const string EvaluationFailed = "message.general.evaluation_failed";
 }

@@ -2,25 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.SDK.Capabilities.AiText;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using Xunit;
 
 namespace SkyCD.Plugin.Filter.AiContent.Tests;
 
 public class AiContentFilterPluginTests
 {
-    private static AiContentFilterQuery Query(string prompt = "", string targetId = "") =>
-        new("photo.png", null, 12, "image/png", prompt, targetId);
+    private static ContentFilterQuery Query() =>
+        new("photo.png", null, 12, "image/png");
 
-    private static AiContentFilterPlugin ConfiguredPlugin(FakeAiTextApi api, string prompt = "Exclude screenshots")
+    private static AiContentFilterPlugin ConfiguredPlugin(FakeAiTextApi api, string prompt = "Exclude screenshots", string targetId = "first")
     {
         var plugin = new AiContentFilterPlugin();
         plugin.InitializeAiTextGeneration(api);
         plugin.ApplySettings(new Dictionary<string, string?>
         {
             ["Prompt"] = prompt,
-            ["TargetId"] = "first"
+            ["TargetId"] = targetId
         });
         return plugin;
     }
@@ -33,7 +33,7 @@ public class AiContentFilterPluginTests
 
         var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
         Assert.False(api.Called);
     }
 
@@ -43,22 +43,9 @@ public class AiContentFilterPluginTests
         var plugin = new AiContentFilterPlugin();
         plugin.ApplySettings(new Dictionary<string, string?> { ["Prompt"] = "Exclude screenshots" });
 
-        var result = await plugin.ShouldExcludeAsync(Query("Exclude screenshots"));
+        var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
-        Assert.False(string.IsNullOrWhiteSpace(result.Reason));
-    }
-
-    [Fact]
-    public async Task ShouldExcludeAsync_QueryPromptOverridesEmptySettings()
-    {
-        var api = new FakeAiTextApi(_ => Task.FromResult("EXCLUDE"));
-        var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAiTextGeneration(api);
-
-        var result = await plugin.ShouldExcludeAsync(Query("Exclude screenshots"));
-
-        Assert.True(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
@@ -69,8 +56,7 @@ public class AiContentFilterPluginTests
 
         var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.True(result.IsExcluded);
-        Assert.False(string.IsNullOrWhiteSpace(result.Reason));
+        Assert.True(result);
     }
 
     [Fact]
@@ -81,7 +67,7 @@ public class AiContentFilterPluginTests
 
         var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
@@ -92,8 +78,7 @@ public class AiContentFilterPluginTests
 
         var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
-        Assert.False(string.IsNullOrWhiteSpace(result.Reason));
+        Assert.False(result);
     }
 
     [Fact]
@@ -104,18 +89,18 @@ public class AiContentFilterPluginTests
 
         var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
     }
 
     [Fact]
     public async Task ShouldExcludeAsync_UnknownTarget_FallsBackToFirst()
     {
         var api = new FakeAiTextApi(request => Task.FromResult("INCLUDE " + request.TargetId));
-        var plugin = ConfiguredPlugin(api, prompt: "Exclude screenshots");
+        var plugin = ConfiguredPlugin(api, targetId: "missing");
 
-        var result = await plugin.ShouldExcludeAsync(Query(targetId: "missing"));
+        var result = await plugin.ShouldExcludeAsync(Query());
 
-        Assert.False(result.IsExcluded);
+        Assert.False(result);
         Assert.Equal("first", api.LastTargetId);
     }
 

@@ -9,9 +9,3 @@ window:
 message:
   filter:
     hint: "Užklausa tuščia, todėl filtras išjungtas ir visi failai išlaikomi."
-    reason: "Atmesta DI turinio filtro."
-    label: "Filtro užklausa tuščia."
-    verdict: "DI verdiktas neatpažintas."
-  general:
-    backend_unavailable: "DI paslauga nepasiekiama."
-    evaluation_failed: "Įvertinti nepavyko: {0}"

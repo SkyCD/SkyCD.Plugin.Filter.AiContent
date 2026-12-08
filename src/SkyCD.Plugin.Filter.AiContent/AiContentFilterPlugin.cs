@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.ContentFiltering;
-using SkyCD.Plugin.Filter.AiContent.Exceptions;
 using SkyCD.Plugin.Filter.AiContent.Localization;
 using SkyCD.Plugin.Filter.AiContent.Models;
 using SkyCD.Plugin.Filter.AiContent.ViewModels;
 using SkyCD.Plugin.Filter.AiContent.Views;
 using SkyCD.SDK.Capabilities.AiText;
+using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
@@ -22,7 +21,7 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// lives on its own page under the Scan exclusions group. An empty prompt or any backend
 /// failure fails open so files are never lost to the filter.
 /// </summary>
-public sealed class AiContentFilterPlugin(ITranslationProvider? translations = null) : IAiContentFilterCapability,
+public sealed class AiContentFilterPlugin(ITranslationProvider? translations = null) : IContentFilterCapability,
     IAiTextGenerationConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability,
@@ -108,8 +107,8 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
     }
 
     /// <inheritdoc />
-    public async Task<AiContentFilterResult> ShouldExcludeAsync(
-        AiContentFilterQuery query,
+    public async Task<bool> ShouldExcludeAsync(
+        ContentFilterQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -121,20 +120,18 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
         lock (gate)
         {
             api = aiText;
-            prompt = AiContentFilterEvaluator.IsPromptActive(query.Prompt) ? query.Prompt : settings.Prompt;
-            preferredTargetId = !string.IsNullOrWhiteSpace(query.TargetId)
-                ? query.TargetId
-                : settings.TargetId;
+            prompt = settings.Prompt;
+            preferredTargetId = settings.TargetId;
         }
 
         if (!AiContentFilterEvaluator.IsPromptActive(prompt))
         {
-            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.EmptyPrompt));
+            return false;
         }
 
         if (api is null)
         {
-            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.BackendUnavailable));
+            return false;
         }
 
         IReadOnlyList<AiTextTarget> targets;
@@ -144,12 +141,12 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return AiContentFilterResult.Included(FormatEvaluationFailed(exception));
+            return false;
         }
 
         if (targets.Count == 0)
         {
-            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.BackendUnavailable));
+            return false;
         }
 
         var target = targets.FirstOrDefault(candidate =>
@@ -172,19 +169,12 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
         {
             throw;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            return AiContentFilterResult.Included(FormatEvaluationFailed(exception));
+            return false;
         }
 
-        if (!AiContentFilterEvaluator.TryParseVerdict(response, out var exclude))
-        {
-            return AiContentFilterResult.Included(text.Get(AiContentFilterKeys.UnrecognizedVerdict));
-        }
-
-        return exclude
-            ? AiContentFilterResult.Excluded(text.Get(AiContentFilterKeys.ExcludedReason))
-            : AiContentFilterResult.Included();
+        return AiContentFilterEvaluator.TryParseVerdict(response, out var exclude) && exclude;
     }
 
     private static IReadOnlyList<AiContentFilterTargetChoice> ListTargets(IAiTextGenerationApi? api)
@@ -205,13 +195,6 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
             return [];
         }
     }
-
-    private string FormatEvaluationFailed(Exception exception) =>
-        text.Format(
-            AiContentFilterKeys.EvaluationFailed,
-            exception is AiContentFilterException or AiContentFilterUnavailableException
-                ? exception.Message
-                : exception.GetType().Name);
 
     private void UpdateState(IAiTextGenerationApi? api, AiContentFilterSettings? updatedSettings)
     {

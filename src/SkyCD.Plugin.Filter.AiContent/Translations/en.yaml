@@ -9,9 +9,3 @@ window:
 message:
   filter:
     hint: "The prompt is empty, so the filter is off and every file is kept."
-    reason: "Excluded by the AI content filter."
-    label: "The filter prompt is empty."
-    verdict: "The AI verdict was not recognized."
-  general:
-    backend_unavailable: "No AI backend is available."
-    evaluation_failed: "Evaluation failed: {0}"

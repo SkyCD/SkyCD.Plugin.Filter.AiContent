@@ -27,11 +27,11 @@ prompt and excluded when the verdict is `EXCLUDE`. An empty prompt disables the 
   available target.
 - Every failure fails open: a missing backend, an evaluation error or an unrecognized
   verdict keeps the file, and only an explicit exclude verdict drops it. Skipped files are
-  reported through the adding progress log with the `ai-content-filter` stage.
+  reported through the adding progress log with the `content-filter` stage.
 
 ## Contracts
 
-The shared capability, query, and result live in `SkyCD.SDK.Capabilities.ContentFiltering`.
+The shared capability and file query live in `SkyCD.SDK.Capabilities.ContentFiltering`.
 The host uses the SDK contract to aggregate
 every enabled capability in `ContentFilterExtensionManager`; the desktop import funnel
 (`AddImportedDocumentsAsync`) consults it before metadata staging. The plugin receives
