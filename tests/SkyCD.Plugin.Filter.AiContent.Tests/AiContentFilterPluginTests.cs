@@ -116,26 +116,20 @@ public class AiContentFilterPluginTests
     }
 
     [Fact]
-    public void IsConfigured_RequiresPromptAndBackendWithTargets()
+    public async Task ShouldExcludeAsync_NoTargets_IncludesWithoutCallingBackend()
     {
-        var plugin = new AiContentFilterPlugin();
-        Assert.False(plugin.IsConfigured);
+        var api = new FakeAiTextApi([], _ => Task.FromResult("EXCLUDE"));
+        var plugin = ConfiguredPlugin(api);
 
-        plugin.ApplySettings(new Dictionary<string, string?> { ["Prompt"] = "Exclude screenshots" });
-        Assert.False(plugin.IsConfigured);
-
-        plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("INCLUDE")));
-        Assert.True(plugin.IsConfigured);
-
-        plugin.InitializeAiTextGeneration(new FakeAiTextApi([], _ => Task.FromResult("INCLUDE")));
-        Assert.False(plugin.IsConfigured);
+        Assert.False(await plugin.ShouldExcludeAsync(Query()));
+        Assert.False(api.Called);
     }
 
     [Fact]
     public async Task ConfigurationRoundTrip_PersistsPromptAndTarget()
     {
         var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("INCLUDE")));
+        plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
 
         using var page = await plugin.CreatePageAsync(
             new SkyCD.SDK.Capabilities.Configuration.PluginConfigurationRequest
@@ -152,7 +146,7 @@ public class AiContentFilterPluginTests
         Assert.True(accepted.Success);
         Assert.Equal("Exclude screenshots", accepted.Settings["Prompt"]);
         Assert.Equal("first", accepted.Settings["TargetId"]);
-        Assert.True(plugin.IsConfigured);
+        Assert.True(await plugin.ShouldExcludeAsync(Query()));
     }
 
     private sealed class FakeAiTextApi : IAiTextGenerationApi

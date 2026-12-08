@@ -13,8 +13,6 @@ public sealed class AiContentFilterSettings
 
     public string TargetId { get; set; } = string.Empty;
 
-    public bool IsActive => AiContentFilterEvaluator.IsPromptActive(Prompt);
-
     public static AiContentFilterSettings FromSettings(IReadOnlyDictionary<string, string?>? values)
     {
         var settings = new AiContentFilterSettings();

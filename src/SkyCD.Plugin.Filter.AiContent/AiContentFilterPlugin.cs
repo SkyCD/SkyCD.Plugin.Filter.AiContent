@@ -45,18 +45,6 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
         UpdateState(null, AiContentFilterSettings.FromSettings(values));
 
     /// <inheritdoc />
-    public bool IsConfigured
-    {
-        get
-        {
-            lock (gate)
-            {
-                return settings.IsActive && aiText is not null && aiText.GetTargets().Count > 0;
-            }
-        }
-    }
-
-    /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
         new(ConfigurationId,
