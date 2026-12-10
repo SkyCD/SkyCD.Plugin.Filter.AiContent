@@ -69,9 +69,8 @@ public sealed class LocalizationCatalogTests
 
     private static EmbeddedTranslationCatalog RegisteredCatalog()
     {
-        var plugin = new AiContentFilterPlugin();
         var registry = new RecordingRegistry();
-        plugin.InitializeTranslationRegistry(registry);
+        _ = new AiContentFilterPlugin(registry: registry);
         return Assert.IsType<EmbeddedTranslationCatalog>(registry.Registered);
     }
 
