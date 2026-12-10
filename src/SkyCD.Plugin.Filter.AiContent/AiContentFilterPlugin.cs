@@ -25,7 +25,6 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
     IAiTextGenerationConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability,
-    ILocalizationPluginCapability,
     ITranslationRegistryConsumer
 {
     private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
@@ -59,9 +58,6 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
     /// <inheritdoc />
     public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
         registry.RegisterCatalog(Catalogs);
-
-    /// <inheritdoc />
-    public IReadOnlyDictionary<string, string> GetTranslations() => Catalogs.GetTranslations();
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(
