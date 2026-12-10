@@ -21,13 +21,19 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// lives on its own page under the Scan exclusions group. An empty prompt or any backend
 /// failure fails open so files are never lost to the filter.
 /// </summary>
-public sealed class AiContentFilterPlugin(ITranslationProvider? translations = null) : IContentFilterCapability,
+public sealed class AiContentFilterPlugin : IContentFilterCapability,
     IAiTextGenerationConsumer,
     IPluginSettingsConsumer,
-    IPluginConfigurationCapability,
-    ITranslationRegistryConsumer
+    IPluginConfigurationCapability
 {
-    private readonly ITranslationProvider text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
+    private readonly ITranslationProvider text;
+
+    public AiContentFilterPlugin(ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
+    {
+        text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
+        registry?.RegisterCatalog(Catalogs);
+    }
+
 
     internal const string ConfigurationId = "aicontent-filter";
 
@@ -54,10 +60,6 @@ public sealed class AiContentFilterPlugin(ITranslationProvider? translations = n
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(AiContentFilterPlugin).Assembly, "SkyCD.Plugin.Filter.AiContent.Translations.");
-
-    /// <inheritdoc />
-    public void InitializeTranslationRegistry(ITranslationRegistry registry) =>
-        registry.RegisterCatalog(Catalogs);
 
     /// <inheritdoc />
     public Task<PluginConfigurationPage> CreatePageAsync(
