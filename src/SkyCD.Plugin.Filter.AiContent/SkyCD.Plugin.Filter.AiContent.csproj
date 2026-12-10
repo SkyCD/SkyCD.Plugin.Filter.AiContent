@@ -7,7 +7,7 @@
         <Authors>SkyCD</Authors>
         <AssemblyTitle>AI Content Filter</AssemblyTitle>
         <Description>Excludes files by content with a user prompt evaluated by the installed AI backend while adding or scanning.</Description>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.Filter.AiContent</RepositoryUrl>
         <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
         <PackageLicenseExpression>BSL-1.0</PackageLicenseExpression>
