@@ -54,7 +54,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     [
         new(ConfigurationId,
             text.Get(AiContentFilterKeys.PageTitle),
-            LocalizationService.Current.Get(UiKeys.ScanExclusions),
+            LocalizationService.Current.Get(HostTextKeys.ScanExclusions),
             10)
     ];
 
