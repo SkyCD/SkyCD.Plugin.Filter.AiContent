@@ -162,6 +162,8 @@ public class AiContentFilterPluginTests
         public string Name => "First target";
         public string Model => "test";
         public AIReasoningLevel Reasoning => AIReasoningLevel.None;
+        public bool? IsThinking => null;
+        public long ContextWindow => 0;
         public byte[] Icon => [];
         public string ProcessingDestination => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
