@@ -22,32 +22,28 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// failure fails open so files are never lost to the filter.
 /// </summary>
 public sealed class AiContentFilterPlugin : IContentFilterCapability,
-    IAIServiceConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability
 {
     private readonly ITranslationProvider text;
 
-    public AiContentFilterPlugin(ITranslationProvider? translations = null, ITranslationRegistry? registry = null)
+    public AiContentFilterPlugin(ITranslationProvider? translations = null, ITranslationRegistry? registry = null,
+        IArtifactIntelligentServicesProvider? aiText = null)
     {
         text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
         registry?.RegisterCatalog(Catalogs);
+        this.aiText = aiText;
     }
 
 
     internal const string ConfigurationId = "aicontent-filter";
 
-    private readonly object gate = new();
-    private IArtifactIntelligentServicesProvider? aiText;
-    private AiContentFilterSettings settings = new();
-
-    /// <inheritdoc />
-    public void InitializeAIServices(IArtifactIntelligentServicesProvider api) =>
-        UpdateState(api ?? throw new ArgumentNullException(nameof(api)), null);
+    private readonly IArtifactIntelligentServicesProvider? aiText;
+    private volatile AiContentFilterSettings settings = new();
 
     /// <inheritdoc />
     public void ApplySettings(IReadOnlyDictionary<string, string?> values) =>
-        UpdateState(null, AiContentFilterSettings.FromSettings(values));
+        settings = AiContentFilterSettings.FromSettings(values);
 
     /// <inheritdoc />
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
@@ -68,11 +64,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<AiContentFilterTargetChoice> targets;
-        lock (gate)
-        {
-            targets = ListTargets(aiText);
-        }
+        var targets = ListTargets(aiText);
 
         var viewModel = new AiContentFilterPageViewModel();
         viewModel.Load(request.CurrentSettings, targets);
@@ -83,7 +75,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             {
                 token.ThrowIfCancellationRequested();
                 var accepted = viewModel.ToSettings();
-                UpdateState(null, AiContentFilterSettings.FromSettings(accepted));
+                ApplySettings(accepted);
                 return Task.FromResult(new PluginConfigurationResult
                 {
                     Success = true,
@@ -103,15 +95,10 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         ArgumentNullException.ThrowIfNull(fileName);
         cancellationToken.ThrowIfCancellationRequested();
 
-        IArtifactIntelligentServicesProvider? api;
-        string prompt;
-        string preferredTargetId;
-        lock (gate)
-        {
-            api = aiText;
-            prompt = settings.Prompt;
-            preferredTargetId = settings.TargetId;
-        }
+        var currentSettings = settings;
+        var api = aiText;
+        var prompt = currentSettings.Prompt;
+        var preferredTargetId = currentSettings.TargetId;
 
         if (!AiContentFilterEvaluator.IsPromptActive(prompt))
         {
@@ -123,7 +110,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             return false;
         }
 
-        IReadOnlyList<IAIService> targets;
+        IReadOnlyList<IArtificialIntelligenceService> targets;
         try
         {
             targets = api.AvailableAIServiceProviders;
@@ -182,22 +169,6 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         catch (Exception)
         {
             return [];
-        }
-    }
-
-    private void UpdateState(IArtifactIntelligentServicesProvider? api, AiContentFilterSettings? updatedSettings)
-    {
-        lock (gate)
-        {
-            if (api is not null)
-            {
-                aiText = api;
-            }
-
-            if (updatedSettings is not null)
-            {
-                settings = updatedSettings;
-            }
         }
     }
 }

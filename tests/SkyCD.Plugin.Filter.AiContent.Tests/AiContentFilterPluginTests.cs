@@ -11,8 +11,7 @@ public class AiContentFilterPluginTests
 {
     private static AiContentFilterPlugin ConfiguredPlugin(FakeAiTextApi api, string prompt = "Exclude screenshots", string targetId = "first")
     {
-        var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAIServices(api);
+        var plugin = new AiContentFilterPlugin(aiText: api);
         plugin.ApplySettings(new Dictionary<string, string?>
         {
             ["Prompt"] = prompt,
@@ -124,8 +123,7 @@ public class AiContentFilterPluginTests
     [Fact]
     public async Task ConfigurationRoundTrip_PersistsPromptAndTarget()
     {
-        var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAIServices(new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
+        var plugin = new AiContentFilterPlugin(aiText: new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
 
         using var page = await plugin.CreatePageAsync(
             new SkyCD.SDK.Capabilities.Configuration.PluginConfigurationRequest
@@ -146,7 +144,7 @@ public class AiContentFilterPluginTests
     }
 
     private sealed class FakeAiTextApi(bool configured, Func<string, Task<string>> generate)
-        : IArtifactIntelligentServicesProvider, IAIService
+        : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
     {
         public FakeAiTextApi(Func<string, Task<string>> generate) : this(true, generate)
         {
@@ -156,7 +154,7 @@ public class AiContentFilterPluginTests
 
         public string? LastTargetId { get; private set; }
 
-        public IReadOnlyList<IAIService> AvailableAIServiceProviders => configured ? [this] : [];
+        public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => configured ? [this] : [];
 
         public string Id => "first";
         public string Name => "First target";
