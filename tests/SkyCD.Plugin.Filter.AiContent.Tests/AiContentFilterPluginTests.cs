@@ -162,7 +162,7 @@ public class AiContentFilterPluginTests
         public string Name => "First target";
         public string Model => "test";
         public AIReasoning Reasoning => AIReasoning.Default;
-        public AIServiceIcon? Icon => null;
+        public byte[] Icon => [];
         public string ProcessingDestination => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
 
