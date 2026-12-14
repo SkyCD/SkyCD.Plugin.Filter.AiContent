@@ -7,7 +7,7 @@ using SkyCD.Plugin.Filter.AiContent.Localization;
 using SkyCD.Plugin.Filter.AiContent.Models;
 using SkyCD.Plugin.Filter.AiContent.ViewModels;
 using SkyCD.Plugin.Filter.AiContent.Views;
-using SkyCD.SDK.Capabilities.AiText;
+using SkyCD.SDK.Capabilities.Ai;
 using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
@@ -22,7 +22,7 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// failure fails open so files are never lost to the filter.
 /// </summary>
 public sealed class AiContentFilterPlugin : IContentFilterCapability,
-    IAiTextGenerationConsumer,
+    IAIServiceConsumer,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability
 {
@@ -38,11 +38,11 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     internal const string ConfigurationId = "aicontent-filter";
 
     private readonly object gate = new();
-    private IAiTextGenerationApi? aiText;
+    private IArtifactIntelligentServicesProvider? aiText;
     private AiContentFilterSettings settings = new();
 
     /// <inheritdoc />
-    public void InitializeAiTextGeneration(IAiTextGenerationApi api) =>
+    public void InitializeAIServices(IArtifactIntelligentServicesProvider api) =>
         UpdateState(api ?? throw new ArgumentNullException(nameof(api)), null);
 
     /// <inheritdoc />
@@ -103,7 +103,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         ArgumentNullException.ThrowIfNull(fileName);
         cancellationToken.ThrowIfCancellationRequested();
 
-        IAiTextGenerationApi? api;
+        IArtifactIntelligentServicesProvider? api;
         string prompt;
         string preferredTargetId;
         lock (gate)
@@ -123,10 +123,10 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             return false;
         }
 
-        IReadOnlyList<AiTextTarget> targets;
+        IReadOnlyList<IAIService> targets;
         try
         {
-            targets = api.GetTargets();
+            targets = api.AvailableAIServiceProviders;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -147,12 +147,12 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             size,
             mimeType,
             AiContentFilterEvaluator.ReadTextHead(fullPath));
-        var request = new AiTextRequest(target.Id, AiContentFilterEvaluator.BuildInstructions(prompt), input);
 
         string response;
         try
         {
-            response = await api.GenerateTextAsync(request, cancellationToken).ConfigureAwait(false);
+            response = (await target.AskAsync(input, AiContentFilterEvaluator.BuildInstructions(prompt),
+                cancellationToken: cancellationToken).ConfigureAwait(false)).Text;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -166,7 +166,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         return AiContentFilterEvaluator.TryParseVerdict(response, out var exclude) && exclude;
     }
 
-    private static IReadOnlyList<AiContentFilterTargetChoice> ListTargets(IAiTextGenerationApi? api)
+    private static IReadOnlyList<AiContentFilterTargetChoice> ListTargets(IArtifactIntelligentServicesProvider? api)
     {
         if (api is null)
         {
@@ -175,8 +175,8 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
 
         try
         {
-            return api.GetTargets()
-                .Select(static target => new AiContentFilterTargetChoice(target.Id, target.DisplayName))
+            return api.AvailableAIServiceProviders
+                .Select(static target => new AiContentFilterTargetChoice(target.Id, target.Name))
                 .ToArray();
         }
         catch (Exception)
@@ -185,7 +185,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         }
     }
 
-    private void UpdateState(IAiTextGenerationApi? api, AiContentFilterSettings? updatedSettings)
+    private void UpdateState(IArtifactIntelligentServicesProvider? api, AiContentFilterSettings? updatedSettings)
     {
         lock (gate)
         {
