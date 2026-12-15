@@ -12,6 +12,7 @@ using SkyCD.SDK.Capabilities.ContentFiltering;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Filter.AiContent;
 
@@ -28,7 +29,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     private readonly ITranslationProvider text;
 
     public AiContentFilterPlugin(ITranslationProvider? translations = null, ITranslationRegistry? registry = null,
-        IArtifactIntelligentServicesProvider? aiText = null)
+        IArtifactIntelligentService? aiText = null)
     {
         text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
         registry?.RegisterCatalog(Catalogs);
@@ -38,7 +39,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
 
     internal const string ConfigurationId = "aicontent-filter";
 
-    private readonly IArtifactIntelligentServicesProvider? aiText;
+    private readonly IArtifactIntelligentService? aiText;
     private volatile AiContentFilterSettings settings = new();
 
     /// <inheritdoc />
@@ -110,10 +111,10 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             return false;
         }
 
-        IReadOnlyList<IArtificialIntelligenceService> targets;
+        IReadOnlyDictionary<string, IArtificialIntelligenceService> targets;
         try
         {
-            targets = api.AvailableAIServiceProviders;
+            targets = api.AvailableServices;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -125,9 +126,8 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
             return false;
         }
 
-        var target = targets.FirstOrDefault(candidate =>
-                string.Equals(candidate.Id, preferredTargetId, StringComparison.OrdinalIgnoreCase))
-            ?? targets[0];
+        var targetId = targets.Keys.FirstOrDefault(id =>
+            string.Equals(id, preferredTargetId, StringComparison.OrdinalIgnoreCase)) ?? targets.Keys.First();
 
         var input = AiContentFilterEvaluator.BuildInput(
             fileName,
@@ -138,7 +138,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         string response;
         try
         {
-            response = (await target.AskAsync(input, AiContentFilterEvaluator.BuildInstructions(prompt),
+            response = (await api.AskAsync(targetId, input, AiContentFilterEvaluator.BuildInstructions(prompt),
                 cancellationToken: cancellationToken).ConfigureAwait(false)).Text;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -153,7 +153,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
         return AiContentFilterEvaluator.TryParseVerdict(response, out var exclude) && exclude;
     }
 
-    private static IReadOnlyList<AiContentFilterTargetChoice> ListTargets(IArtifactIntelligentServicesProvider? api)
+    private static IReadOnlyList<AiContentFilterTargetChoice> ListTargets(IArtifactIntelligentService? api)
     {
         if (api is null)
         {
@@ -162,8 +162,8 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
 
         try
         {
-            return api.AvailableAIServiceProviders
-                .Select(static target => new AiContentFilterTargetChoice(target.Id, target.Name))
+            return api.AvailableServices
+                .Select(static target => new AiContentFilterTargetChoice(target.Key, target.Value.Name))
                 .ToArray();
         }
         catch (Exception)

@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using Xunit;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Filter.AiContent.Tests;
 
@@ -144,7 +145,7 @@ public class AiContentFilterPluginTests
     }
 
     private sealed class FakeAiTextApi(bool configured, Func<string, Task<string>> generate)
-        : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
+        : IArtifactIntelligentService, IArtificialIntelligenceService
     {
         public FakeAiTextApi(Func<string, Task<string>> generate) : this(true, generate)
         {
@@ -154,7 +155,9 @@ public class AiContentFilterPluginTests
 
         public string? LastTargetId { get; private set; }
 
-        public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => configured ? [this] : [];
+        public IReadOnlyDictionary<string, IArtificialIntelligenceService> AvailableServices => configured
+            ? new Dictionary<string, IArtificialIntelligenceService> { [Id] = this }
+            : new Dictionary<string, IArtificialIntelligenceService>();
 
         public string Id => "first";
         public string Name => "First target";
@@ -166,11 +169,15 @@ public class AiContentFilterPluginTests
         public string ProcessingLocation => "local-inference";
         public IReadOnlyList<string> AttachmentMediaTypes => [];
 
-        public async Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,
-            CancellationToken cancellationToken = default)
+        public Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("The filter must route requests through the injected catalog.");
+
+        public async Task<AIResponse> AskAsync(string aiServiceId, string text, string? instructions = null,
+            AttachedFile[]? files = null, CancellationToken cancellationToken = default)
         {
             Called = true;
-            LastTargetId = Id;
+            LastTargetId = aiServiceId;
             return new(await generate(text));
         }
     }
