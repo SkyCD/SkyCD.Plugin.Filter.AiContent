@@ -26,13 +26,16 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     IPluginSettingsConsumer,
     IPluginConfigurationCapability
 {
-    private readonly ITranslationProvider text;
+    private readonly ITranslationService? text;
 
-    public AiContentFilterPlugin(ITranslationProvider? translations = null, ITranslationRegistry? registry = null,
+    private string GetText(string key) => text?.Get(key) ?? AiContentFilterKeys.Text.Get(key);
+
+
+    public AiContentFilterPlugin(ITranslationService? translations = null,
         IArtifactIntelligentService? aiText = null)
     {
-        text = translations ?? new ScopedTranslationProvider(AiContentFilterKeys.Text);
-        registry?.RegisterCatalog(Catalogs);
+        text = translations;
+        translations?.RegisterCatalog(Catalogs);
         this.aiText = aiText;
     }
 
@@ -50,7 +53,7 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
     public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
     [
         new(ConfigurationId,
-            text.Get(AiContentFilterKeys.PageTitle),
+            GetText(AiContentFilterKeys.PageTitle),
             LocalizationService.Current.Get(HostTextKeys.ScanExclusions),
             10)
     ];

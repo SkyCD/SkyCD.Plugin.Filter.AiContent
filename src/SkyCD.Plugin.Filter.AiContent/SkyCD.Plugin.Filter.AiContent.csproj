@@ -7,7 +7,7 @@
         <Authors>SkyCD</Authors>
         <AssemblyTitle>AI Content Filter</AssemblyTitle>
         <Description>Excludes files by content with a user prompt evaluated by the installed AI backend while adding or scanning.</Description>
-        <Version>0.1.4</Version>
+        <Version>0.1.5</Version>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.Filter.AiContent</RepositoryUrl>
         <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
         <PackageLicenseExpression>BSL-1.0</PackageLicenseExpression>
@@ -19,7 +19,7 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" PrivateAssets="all" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.3]" PrivateAssets="all" />
+        <PackageReference Include="SkyCD.UI.Localization" Version="[0.1.0-alpha.5]" PrivateAssets="all" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia" Version="12.1.6" />
