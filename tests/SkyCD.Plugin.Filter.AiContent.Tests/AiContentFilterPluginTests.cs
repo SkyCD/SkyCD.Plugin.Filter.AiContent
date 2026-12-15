@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.AiText;
+using SkyCD.SDK.Capabilities.ArtificialIntelligence;
 using Xunit;
 
 namespace SkyCD.Plugin.Filter.AiContent.Tests;
@@ -11,8 +11,7 @@ public class AiContentFilterPluginTests
 {
     private static AiContentFilterPlugin ConfiguredPlugin(FakeAiTextApi api, string prompt = "Exclude screenshots", string targetId = "first")
     {
-        var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAiTextGeneration(api);
+        var plugin = new AiContentFilterPlugin(aiText: api);
         plugin.ApplySettings(new Dictionary<string, string?>
         {
             ["Prompt"] = prompt,
@@ -91,7 +90,7 @@ public class AiContentFilterPluginTests
     [Fact]
     public async Task ShouldExcludeAsync_UnknownTarget_FallsBackToFirst()
     {
-        var api = new FakeAiTextApi(request => Task.FromResult("INCLUDE " + request.TargetId));
+        var api = new FakeAiTextApi(_ => Task.FromResult("INCLUDE"));
         var plugin = ConfiguredPlugin(api, targetId: "missing");
 
         var result = await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png");
@@ -114,7 +113,7 @@ public class AiContentFilterPluginTests
     [Fact]
     public async Task ShouldExcludeAsync_NoTargets_IncludesWithoutCallingBackend()
     {
-        var api = new FakeAiTextApi([], _ => Task.FromResult("EXCLUDE"));
+        var api = new FakeAiTextApi(false, _ => Task.FromResult("EXCLUDE"));
         var plugin = ConfiguredPlugin(api);
 
         Assert.False(await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
@@ -124,8 +123,7 @@ public class AiContentFilterPluginTests
     [Fact]
     public async Task ConfigurationRoundTrip_PersistsPromptAndTarget()
     {
-        var plugin = new AiContentFilterPlugin();
-        plugin.InitializeAiTextGeneration(new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
+        var plugin = new AiContentFilterPlugin(aiText: new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
 
         using var page = await plugin.CreatePageAsync(
             new SkyCD.SDK.Capabilities.Configuration.PluginConfigurationRequest
@@ -145,33 +143,35 @@ public class AiContentFilterPluginTests
         Assert.True(await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 
-    private sealed class FakeAiTextApi : IAiTextGenerationApi
+    private sealed class FakeAiTextApi(bool configured, Func<string, Task<string>> generate)
+        : IArtifactIntelligentServicesProvider, IArtificialIntelligenceService
     {
-        private readonly IReadOnlyList<AiTextTarget> targets;
-        private readonly Func<AiTextRequest, Task<string>> generate;
-
-        public FakeAiTextApi(Func<AiTextRequest, Task<string>> generate)
-            : this([new AiTextTarget("first", "First target", "local-inference")], generate)
+        public FakeAiTextApi(Func<string, Task<string>> generate) : this(true, generate)
         {
-        }
-
-        public FakeAiTextApi(IReadOnlyList<AiTextTarget> targets, Func<AiTextRequest, Task<string>> generate)
-        {
-            this.targets = targets;
-            this.generate = generate;
         }
 
         public bool Called { get; private set; }
 
         public string? LastTargetId { get; private set; }
 
-        public IReadOnlyList<AiTextTarget> GetTargets() => targets;
+        public IReadOnlyList<IArtificialIntelligenceService> AvailableAIServiceProviders => configured ? [this] : [];
 
-        public Task<string> GenerateTextAsync(AiTextRequest request, CancellationToken cancellationToken = default)
+        public string Id => "first";
+        public string Name => "First target";
+        public string Model => "test";
+        public AIReasoningLevel Reasoning => AIReasoningLevel.None;
+        public bool? IsThinking => null;
+        public long ContextWindow => 0;
+        public byte[] Icon => [];
+        public string ProcessingLocation => "local-inference";
+        public IReadOnlyList<string> AttachmentMediaTypes => [];
+
+        public async Task<AIResponse> AskAsync(string text, string? instructions = null, AttachedFile[]? files = null,
+            CancellationToken cancellationToken = default)
         {
             Called = true;
-            LastTargetId = request.TargetId;
-            return generate(request);
+            LastTargetId = Id;
+            return new(await generate(text));
         }
     }
 }
