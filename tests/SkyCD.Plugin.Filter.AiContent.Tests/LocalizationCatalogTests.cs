@@ -28,6 +28,20 @@ public sealed class LocalizationCatalogTests
         Assert.Contains("DI filtravimas", catalogs.GetCatalog("lt"));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("lt")]
+    public void NoBackendHintNamesCurrentPlugins(string culture)
+    {
+        var catalog = Parse(RegisteredCatalog().GetCatalog(culture)!);
+        var hint = catalog["window.options.no_backend_hint"];
+
+        Assert.Contains("SkyCD.Plugin.Ai.Acp", hint);
+        Assert.Contains("SkyCD.Plugin.Ai.OpenAiCompatible", hint);
+        Assert.DoesNotContain("SkyCD.Plugin.Ai.Description", hint);
+        Assert.DoesNotContain("SkyCD.Plugin.Ai.Provider", hint);
+    }
+
     [Fact]
     public void UnknownCultureReturnsNullSoTheHostFallsBackToEnglish()
     {

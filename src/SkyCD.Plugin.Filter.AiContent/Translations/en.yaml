@@ -1,7 +1,7 @@
 window:
   options:
     page_title: "AI filtering"
-    no_backend_hint: "Install SkyCD.Plugin.Ai.Description or SkyCD.Plugin.Ai.Provider to evaluate this prompt."
+    no_backend_hint: "Install SkyCD.Plugin.Ai.Acp or SkyCD.Plugin.Ai.OpenAiCompatible to evaluate this prompt."
   filter:
     label: "AI backend"
     watermark: "Describe which files to exclude… You can drop files here to insert their names."
