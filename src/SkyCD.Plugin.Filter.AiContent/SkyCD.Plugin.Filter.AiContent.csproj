@@ -26,7 +26,7 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     </ItemGroup>
     <ItemGroup>
-        <None Include="../../LICENSE;../../NOTICE;../../README.md" Pack="true" PackagePath="" />
+        <None Include="../../LICENSE;../../LEGACY-NOTICES.txt;../../README.md" Pack="true" PackagePath="" />
         <EmbeddedResource Include="Assets/icon.ico" LogicalName="SkyCD.Plugin.Icon.ico" />
         <EmbeddedResource Include="Translations\*.yaml" />
     </ItemGroup>

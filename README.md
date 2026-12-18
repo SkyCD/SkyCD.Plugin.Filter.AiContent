@@ -90,5 +90,6 @@ Only a clear exclude answer removes a file from what you are adding.
   publishes it to GitHub Packages and attaches it to the GitHub Release, and the Pages workflow then
   republishes the marketplace feed.
 
-Boost Software License 1.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the license text and the
-notices from the original SkyCD distribution.
+Boost Software License 1.0. See [LICENSE](LICENSE) and
+[LEGACY-NOTICES.txt](LEGACY-NOTICES.txt) for the license text and the notices from the original
+SkyCD distribution.
