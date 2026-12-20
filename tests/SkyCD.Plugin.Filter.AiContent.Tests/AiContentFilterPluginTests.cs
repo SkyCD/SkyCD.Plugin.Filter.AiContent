@@ -124,23 +124,15 @@ public class AiContentFilterPluginTests
     [Fact]
     public async Task ConfigurationRoundTrip_PersistsPromptAndTarget()
     {
-        var plugin = new AiContentFilterPlugin(aiText: new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")));
-
-        using var page = await plugin.CreatePageAsync(
-            new SkyCD.SDK.Capabilities.Configuration.PluginConfigurationRequest
-            {
-                ConfigurationId = "aicontent-filter",
-                CurrentSettings = new Dictionary<string, string?>
-                {
-                    ["Prompt"] = "Exclude screenshots",
-                    ["TargetId"] = "first"
-                }
-            });
-        var accepted = await page.AcceptAsync(CancellationToken.None);
-
-        Assert.True(accepted.Success);
-        Assert.Equal("Exclude screenshots", accepted.Settings["Prompt"]);
-        Assert.Equal("first", accepted.Settings["TargetId"]);
+        var database = new SkyCD.TestSupport.InMemoryPluginSettingsStorage();
+        var storage = database.GetSettingsCollection<SkyCD.Plugin.Filter.AiContent.Models.AiContentFilterSettings, string>();
+        storage.Save(new SkyCD.Plugin.Filter.AiContent.Models.AiContentFilterSettings { Prompt = "Exclude screenshots", TargetId = "first" });
+        using var plugin = new AiContentFilterPlugin(aiText: new FakeAiTextApi(_ => Task.FromResult("EXCLUDE")), database: database);
+        using var page = await Assert.Single(plugin.ConfigurationPages).Value.CreatePageAsync();
+        Assert.True(await page.ValidateAsync(CancellationToken.None));
+        await page.CommitAsync(CancellationToken.None);
+        Assert.Equal("Exclude screenshots", storage.Get().Prompt);
+        Assert.Equal("first", storage.Get().TargetId);
         Assert.True(await plugin.ShouldExcludeAsync("photo.png", null, 12, "image/png"));
     }
 

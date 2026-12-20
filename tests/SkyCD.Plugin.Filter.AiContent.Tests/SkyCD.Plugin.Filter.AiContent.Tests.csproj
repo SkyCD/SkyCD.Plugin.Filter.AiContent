@@ -17,4 +17,7 @@
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="..\..\src\SkyCD.Plugin.Filter.AiContent\SkyCD.Plugin.Filter.AiContent.csproj"/>
     </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="$(SkyCDHostRoot)/tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj" />
+    </ItemGroup>
 </Project>

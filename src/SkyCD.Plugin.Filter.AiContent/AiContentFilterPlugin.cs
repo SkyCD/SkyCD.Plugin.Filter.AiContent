@@ -13,6 +13,7 @@ using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Collections;
 
 namespace SkyCD.Plugin.Filter.AiContent;
 
@@ -23,7 +24,7 @@ namespace SkyCD.Plugin.Filter.AiContent;
 /// failure fails open so files are never lost to the filter.
 /// </summary>
 public sealed class AiContentFilterPlugin : IContentFilterCapability,
-    IPluginSettingsConsumer,
+    IDisposable,
     IPluginConfigurationCapability
 {
     private readonly ITranslationService? text;
@@ -32,11 +33,19 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
 
 
     public AiContentFilterPlugin(ITranslationService? translations = null,
-        IArtifactIntelligentService? aiText = null)
+        IArtifactIntelligentService? aiText = null, IPluginDatabaseService? database = null, IUserInterfaceService? userInterface = null)
     {
         text = translations;
         translations?.RegisterCatalog(Catalogs);
         this.aiText = aiText;
+        if (database is not null)
+        {
+            storedSettings = database.GetSettingsCollection<AiContentFilterSettings, string>();
+            OnSettingsChanged(this, storedSettings.Get());
+            storedSettings.Changed += OnSettingsChanged;
+        }
+        ConfigurationPages = storedSettings is null ? new Dictionary<string, IPluginConfigurationPage>() :
+            new Dictionary<string, IPluginConfigurationPage> { [ConfigurationId] = new OptionsPage(this, storedSettings, userInterface) };
     }
 
 
@@ -44,48 +53,64 @@ public sealed class AiContentFilterPlugin : IContentFilterCapability,
 
     private readonly IArtifactIntelligentService? aiText;
     private volatile AiContentFilterSettings settings = new();
+    private readonly IPluginSettingsCollection<AiContentFilterSettings, string>? storedSettings;
 
     /// <inheritdoc />
     public void ApplySettings(IReadOnlyDictionary<string, string?> values) =>
         settings = AiContentFilterSettings.FromSettings(values);
 
-    /// <inheritdoc />
-    public IReadOnlyList<PluginConfigurationDescriptor> Configurations =>
-    [
-        new(ConfigurationId,
-            GetText(AiContentFilterKeys.PageTitle),
-            LocalizationService.Current.Get(HostTextKeys.ScanExclusions),
-            10)
-    ];
+    public IReadOnlyDictionary<string, IPluginConfigurationPage> ConfigurationPages { get; }
 
     private static readonly EmbeddedTranslationCatalog Catalogs =
         new(typeof(AiContentFilterPlugin).Assembly, "SkyCD.Plugin.Filter.AiContent.Translations.");
 
-    /// <inheritdoc />
-    public Task<PluginConfigurationPage> CreatePageAsync(
-        PluginConfigurationRequest request,
-        CancellationToken cancellationToken = default)
+    private void OnSettingsChanged(object? sender, AiContentFilterSettings value) => settings = value;
+    public void Dispose()
     {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-        var targets = ListTargets(aiText);
+        if (storedSettings is not null) storedSettings.Changed -= OnSettingsChanged;
+    }
 
-        var viewModel = new AiContentFilterPageViewModel();
-        viewModel.Load(request.CurrentSettings, targets);
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(new PluginConfigurationPage(
-            () => new AiContentFilterPageView { DataContext = viewModel },
-            token =>
+    private sealed class OptionsPage(AiContentFilterPlugin plugin, IPluginSettingsCollection<AiContentFilterSettings, string> storage,
+        IUserInterfaceService? userInterface) : IPluginConfigurationPage
+    {
+        public string Title => plugin.GetText(AiContentFilterKeys.PageTitle);
+        public string Group => LocalizationService.Current.Get(HostTextKeys.ScanExclusions);
+        public int Order => 10;
+        public Task OpenAsync(CancellationToken cancellationToken = default) =>
+            userInterface?.AvailableConfigurationPages.TryGetValue($"plugin:skycd.filter-aicontent/{ConfigurationId}", out var page) == true
+                ? page.OpenAsync(cancellationToken) : Task.CompletedTask;
+        public Task<IPluginConfigurationPageInstance> CreatePageAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var viewModel = new AiContentFilterPageViewModel();
+            viewModel.Load(storage.Get().ToSettings(), ListTargets(plugin.aiText));
+            return Task.FromResult<IPluginConfigurationPageInstance>(new Instance(storage, viewModel));
+        }
+    }
+
+    private sealed class Instance(IPluginSettingsCollection<AiContentFilterSettings, string> storage,
+        AiContentFilterPageViewModel viewModel) : IPluginConfigurationPageInstance
+    {
+        private AiContentFilterSettings saved = AiContentFilterSettings.FromSettings(viewModel.ToSettings());
+        private AiContentFilterPageView? view;
+        public object Content => view ??= new AiContentFilterPageView { DataContext = viewModel };
+        public bool IsChanged => saved != AiContentFilterSettings.FromSettings(viewModel.ToSettings());
+        public Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(true);
+        }
+        public Task CommitAsync(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var current = AiContentFilterSettings.FromSettings(viewModel.ToSettings());
+            if (saved != current)
             {
-                token.ThrowIfCancellationRequested();
-                var accepted = viewModel.ToSettings();
-                ApplySettings(accepted);
-                return Task.FromResult(new PluginConfigurationResult
-                {
-                    Success = true,
-                    Settings = accepted
-                });
-            }));
+                storage.Save(current);
+                saved = current;
+            }
+            return Task.CompletedTask;
+        }
     }
 
     /// <inheritdoc />
