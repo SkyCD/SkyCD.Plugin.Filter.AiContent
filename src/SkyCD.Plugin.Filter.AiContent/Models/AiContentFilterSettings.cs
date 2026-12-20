@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.Filter.AiContent.Models;
 
 /// <summary>Persisted AI content filter configuration: the exclusion prompt and the selected AI target.</summary>
-public sealed class AiContentFilterSettings
+public sealed record AiContentFilterSettings : IModel<string>
 {
+    public string Id => "settings";
+
     public const string PromptKey = "Prompt";
 
     public const string TargetIdKey = "TargetId";
