@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Plugin.Filter.AiContent.Models;
 
