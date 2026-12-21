@@ -7,13 +7,13 @@ using SkyCD.Plugin.Filter.AiContent.Localization;
 using SkyCD.Plugin.Filter.AiContent.Models;
 using SkyCD.Plugin.Filter.AiContent.ViewModels;
 using SkyCD.Plugin.Filter.AiContent.Views;
-using SkyCD.SDK.Capabilities.ArtificialIntelligence;
-using SkyCD.SDK.Capabilities.ContentFiltering;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.ArtificialIntelligence;
+using SkyCD.SDK.Scanning.ContentFiltering;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.SDK.Localization;
 using SkyCD.UI.Localization;
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.UI;
 
 namespace SkyCD.Plugin.Filter.AiContent;
 
